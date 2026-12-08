@@ -203,7 +203,8 @@ const row = (text) => page.locator('.graph-row:visible', { hasText: text }).firs
 const tool = (text) => page.locator('.toolbar .tool:visible', { hasText: text })
 const sessions = () => page.evaluate(() => window.api.agentSessions())
 
-// Answers Claude Code's trust question (Down, Enter) and approval prompts (Enter = yes).
+// Answers Claude Code's trust question (Down, Enter), approval prompts (Enter = yes) and its
+// notice about the Chrome extension (Enter keeps the choice it shows, so nothing changes).
 const handled = {}
 const watchdog = setInterval(async () => {
   try {
@@ -217,7 +218,11 @@ const watchdog = setInterval(async () => {
         await wait(300)
         await page.evaluate(([id]) => window.api.terminalWrite(id, '\r'), [id])
         console.log(`    answered the trust question in ${id}`)
-      } else if (/Do you want to proceed\?|Do you want to make this edit/.test(fresh)) {
+      } else if (
+        /Do you want to proceed\?|Do you want to make this edit|Claude in Chrome extension detected/.test(
+          fresh
+        )
+      ) {
         handled[id] = text.length
         await wait(400)
         await page.evaluate(([id]) => window.api.terminalWrite(id, '\r'), [id])
@@ -364,7 +369,8 @@ try {
   const done = await sessions()
   const first = done.find((s) => s.branch === TASKS[0].branch)
   const card1 = page.locator('.agent-card', { hasText: TASKS[0].text.slice(0, 40) })
-  await click(card1.getByRole('button', { name: /Terminal/ }))
+  // A finished agent waits for its next task: its card says "needs you" and offers Answer.
+  await click(card1.getByRole('button', { name: /Terminal|Answer/ }))
   mark('agent1-terminal')
   await wait(3500)
 

@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img alt="GitDesk in action: Sync on the Projects page, two Claude Code agents working on their own branches, a line staged and committed, a branch merged by dragging it and undone, then the agents' branches merged" src="docs/demo.webp">
+  <img alt="GitDesk in action: Sync on the Projects page, two Claude Code agents working on their own branches, a line staged and committed, a branch merged by dragging it and undone, both agents done and waiting for you, then their branches merged" src="docs/demo.webp">
 </p>
 
 - **All your projects at a glance.** One card per repository with its branch, uncommitted work and commits to push or pull. **Sync** fetches them all, **Scan a folder** adds them all, and the **Activity** page shows who works on what, and when.
