@@ -323,7 +323,7 @@ What stays off until you trust a repository (your own system and global git sett
 
 ### Hidden and bidirectional characters
 
-A right-to-left override or an invisible character can make code, a file name or a branch name read differently from what it is (CVE-2021-42574, _Trojan Source_). GitDesk never lets one act: in code views it is drawn as a marker (`U+202E`, with the character's name as a tooltip) and a banner warns that the file contains such characters; in names, dialog titles, menus and notifications it is drawn as a marker too, and names are isolated from the sentence around them. Tabs, right-to-left letters and emoji joiners are ordinary text. A UTF-8 byte order mark at the very start of a file (Visual Studio and PowerShell write one) is shown as a quiet `BOM` marker and does not raise the warning.
+A right-to-left override or an invisible character can make code, a file name or a branch name read differently from what it is (CVE-2021-42574, _Trojan Source_). GitDesk never lets one act: in code views it is drawn as a marker (`U+202E`, with the character's name as a tooltip) and a banner warns that the file contains such characters; in names, dialog titles, menus and notifications it is drawn as a marker too, and names are isolated from the sentence around them. Desktop notifications cannot show markers: the text a coding agent sends there loses these characters. Tabs, right-to-left letters and emoji joiners are ordinary text. A UTF-8 byte order mark at the very start of a file (Visual Studio and PowerShell write one) is shown as a quiet `BOM` marker and does not raise the warning.
 
 ### Accounts, keys and the app itself
 

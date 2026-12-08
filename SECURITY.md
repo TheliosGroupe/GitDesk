@@ -39,6 +39,7 @@ What GitDesk protects, in short. The [README](README.md#security) has the user-f
 - Web permissions (camera, microphone, location, notifications…) are denied; only the clipboard is allowed.
 - Packaged builds have hardened Electron fuses: `NODE_OPTIONS` and inspector flags are ignored, the app only loads from its `app.asar` (whose integrity is checked on Windows and macOS), and `file://` gets no extra rights. (`ELECTRON_RUN_AS_NODE` stays available: the terminal library needs it on Windows.)
 - Text that comes from repositories (file contents, names, branch names, commit messages, AI answers) is never interpreted as HTML: it is rendered as text, and syntax highlighting escapes it. Bidirectional controls and invisible characters (Trojan Source) are shown as visible markers, with a warning above code that contains them.
+- The desktop notifications that say a coding agent is waiting (Settings → Terminal & agents turns them off) come from the main process, not the page. What an agent prints can come from a repository, so the text it sends there is plain: control, bidirectional and invisible characters are removed, it is cut to 200 characters, and on Linux, where notification servers read markup, it is escaped. Clicking a notification only brings GitDesk to the front.
 
 ### The IPC bridge
 

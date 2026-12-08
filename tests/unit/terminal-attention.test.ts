@@ -2,13 +2,44 @@ import { describe, expect, it } from 'vitest'
 import {
   ActivityTracker,
   ECHO_MS,
+  MAX_MESSAGE,
   OscScanner,
   oscNotification,
+  plainText,
   QUIET_MS,
   REPAINT_MS
 } from '../../src/main/terminal/attention'
 
+describe('plainText', () => {
+  it('keeps one line of plain text', () => {
+    expect(plainText('  Allow\r\nwriting\tthe   file?  ')).toBe('Allow writing the file?')
+  })
+
+  it('removes control, bidirectional and invisible characters', () => {
+    expect(plainText('a\x1b[31mb\x00c\x9bd')).toBe('a [31mb c d')
+    expect(plainText('invoice‮fdp.exe​﻿')).toBe('invoicefdp.exe')
+    expect(plainText('⁦isolated⁩ text')).toBe('isolated text')
+  })
+
+  it('cuts a long text without splitting a character', () => {
+    const text = plainText('😀'.repeat(MAX_MESSAGE + 50))!
+    expect(Array.from(text)).toHaveLength(MAX_MESSAGE)
+    expect(text.endsWith('😀…')).toBe(true)
+    expect(plainText('word '.repeat(10), 12)).toBe('word word w…')
+  })
+
+  it('returns null when nothing is left', () => {
+    expect(plainText(' ​\x07\r\n ')).toBeNull()
+  })
+})
+
 describe('oscNotification', () => {
+  it('gives plain text, whatever the agent prints', () => {
+    expect(oscNotification('9;Line one\nLine two‮')).toBe('Line one Line two')
+    expect(oscNotification('9;' + 'x'.repeat(1000))).toHaveLength(MAX_MESSAGE)
+    expect(oscNotification('777;notify;​;\x01')).toBeNull()
+  })
+
   it('reads OSC 9 and OSC 777 notifications', () => {
     expect(oscNotification('9;Claude needs your permission')).toBe('Claude needs your permission')
     expect(oscNotification('777;notify;Codex;Approval requested')).toBe('Codex: Approval requested')

@@ -7,6 +7,7 @@ import { basename } from 'path'
 import { AGENT_LABELS, type AgentActivity } from '../../shared/features/terminal'
 import { emit } from '../events'
 import { loadState } from '../store'
+import { plainText } from './attention'
 import { onAgentActivity } from './pty'
 
 /** The notification shown for each session (replaced, not stacked). */
@@ -32,9 +33,14 @@ function showSession(sessionId: string): void {
   emit('agents:show', { sessionId })
 }
 
-function firstLine(text: string, max = 120): string {
-  const line = text.trim().split(/\r?\n/)[0] ?? ''
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line
+/**
+ * Body of a notification. Linux notification servers read it as markup and Electron passes it
+ * as is: a branch name or an agent's message must stay text there (Chromium escapes it too).
+ */
+function bodyText(lines: string[]): string {
+  const text = lines.join('\n')
+  if (process.platform !== 'linux') return text
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /**
@@ -81,7 +87,12 @@ function notify(activity: AgentActivity): void {
   shown.get(session.id)?.close()
   const n = new Notification({
     title: `${AGENT_LABELS[session.agent]} is waiting for you`,
-    body: `${activity.message ?? firstLine(session.task)}\n${basename(session.repo)} · ${session.branch}`,
+    body: bodyText([
+      activity.message ??
+        plainText(session.task.split(/\r?\n/).find((l) => l.trim()) ?? '', 120) ??
+        '',
+      `${basename(session.repo)} · ${session.branch}`
+    ]),
     silent: false
   })
   n.on('click', () => showSession(session.id))

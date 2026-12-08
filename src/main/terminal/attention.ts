@@ -18,23 +18,49 @@ export type AgentActivityState = 'working' | 'waiting'
 const ESC = '\x1b'
 const BEL = '\x07'
 const MAX_OSC = 4096
+/** Longest text kept from an agent's notification (shown on its card and in a notification). */
+export const MAX_MESSAGE = 200
+
+/** Bidirectional controls and invisible characters, which could disguise a text. */
+function hidden(c: number): boolean {
+  return (
+    (c >= 0x200b && c <= 0x200f) ||
+    (c >= 0x202a && c <= 0x202e) ||
+    (c >= 0x2060 && c <= 0x2069) ||
+    c === 0xfeff
+  )
+}
+
+/**
+ * One line of plain text, at most `max` characters, or null when nothing is left. Text from a
+ * terminal can come from a repository (a file the agent shows): control characters become
+ * spaces, bidirectional controls and invisible characters are removed.
+ */
+export function plainText(text: string, max = MAX_MESSAGE): string | null {
+  let out = ''
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!
+    if (c < 0x20 || (c >= 0x7f && c < 0xa0)) out += ' '
+    else if (!hidden(c)) out += ch
+  }
+  const chars = Array.from(out.replace(/\s+/g, ' ').trim())
+  if (!chars.length) return null
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : chars.join('')
+}
 
 /** Text of a desktop-notification OSC, or null for any other OSC (title, progress, links…). */
 export function oscNotification(body: string): string | null {
   // OSC 9 (iTerm2 / Windows Terminal); "9;<n>;…" are ConEmu commands such as 9;4 progress.
   if (body.startsWith('9;')) {
     const text = body.slice(2)
-    return /^\d+(;|$)/.test(text) ? null : text.trim() || null
+    return /^\d+(;|$)/.test(text) ? null : plainText(text)
   }
   // OSC 777 (rxvt / VTE): "777;notify;<title>;<body>".
   const m = /^777;notify;([^;]*);?(.*)$/s.exec(body)
-  if (m)
-    return (
-      [m[1], m[2]]
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(': ') || null
-    )
+  if (m) {
+    const parts = [m[1], m[2]].map((s) => plainText(s)).filter((s): s is string => !!s)
+    return parts.length ? plainText(parts.join(': ')) : null
+  }
   return null
 }
 
