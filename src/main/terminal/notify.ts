@@ -37,12 +37,42 @@ function firstLine(text: string, max = 120): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
+/**
+ * Whether the user sees GitDesk: focused, and on screen. Windows can report a minimized window
+ * as focused (seen while testing on Windows 11): it is not seen, so it still notifies.
+ */
+function inView(win: BrowserWindow): boolean {
+  return win.isFocused() && win.isVisible() && !win.isMinimized()
+}
+
+/** The user sees GitDesk again: the flashing stops and the notifications are taken back. */
+function seen(win: BrowserWindow): void {
+  if (!inView(win)) return
+  if (flashing) {
+    flashing = false
+    win.flashFrame(false)
+  }
+  for (const n of shown.values()) n.close()
+  shown.clear()
+}
+
+const watched = new WeakSet<BrowserWindow>()
+
+/** Restored from the taskbar, a window can get the focus before it is back on screen. */
+function watchWindow(win: BrowserWindow): void {
+  if (watched.has(win)) return
+  watched.add(win)
+  win.on('restore', () => seen(win))
+  win.on('show', () => seen(win))
+}
+
 function notify(activity: AgentActivity): void {
   const state = loadState()
   const session = state.agentSessions.find((s) => s.id === activity.sessionId)
   if (!session) return
   const win = mainWindow()
-  if (!win || win.isFocused()) return
+  if (!win || inView(win)) return
+  watchWindow(win)
   if (process.platform !== 'darwin' && !flashing) {
     win.flashFrame(true)
     flashing = true
@@ -68,14 +98,7 @@ let hooked = false
 export function watchAgentActivity(): void {
   if (hooked) return
   hooked = true
-  app.on('browser-window-focus', (_e, win) => {
-    if (flashing) {
-      flashing = false
-      win.flashFrame(false)
-    }
-    for (const n of shown.values()) n.close()
-    shown.clear()
-  })
+  app.on('browser-window-focus', (_e, win) => seen(win))
   onAgentActivity((changed, all) => {
     app.setBadgeCount(all.filter((a) => a.state === 'waiting').length)
     if (changed?.state === 'waiting') notify(changed)
