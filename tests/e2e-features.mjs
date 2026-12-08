@@ -622,9 +622,13 @@ try {
   await modal().locator('#settings-agent-custom').fill(`node "${askingAgent}"`)
   await modal().locator('#settings-agent-custom').press('Tab')
   await modal().locator('.agent-found', { hasText: 'Found' }).first().waitFor()
-  // No desktop notification during the test (the window may be in the background).
-  await modal().getByLabel('Notify me when an agent is waiting for me').uncheck()
+  // No desktop notification during the test (the window may be in the background). The box
+  // shows the setting once saved, so it is clicked and waited for (uncheck() checks at once,
+  // which was too soon on a Windows CI runner).
+  const notifyBox = modal().getByLabel('Notify me when an agent is waiting for me')
+  await notifyBox.click()
   await until(() => savedState().settings.agentNotifications === false, 'notifications off')
+  await until(async () => !(await notifyBox.isChecked()), 'notifications box unchecked')
   await closeSettings()
   await goHome('Agents')
   await page.getByRole('button', { name: 'New agent session' }).first().click()
@@ -636,7 +640,12 @@ try {
   const asking = page.locator('.agent-card', { hasText: 'Ask before changing anything' })
   const askingBadge = asking.locator('.card-top .badge')
   await asking.locator('.badge.attention', { hasText: 'needs you' }).waitFor({ timeout: 20000 })
-  await asking.locator('.agent-waiting-reason', { hasText: 'Pick red or blue' }).waitFor()
+  // The agent's own text. Some Windows consoles (ConPTY) drop its notification: GitDesk then
+  // sees it wait after a few quiet seconds and gives the general reason.
+  assert.match(
+    await asking.locator('.agent-waiting-reason').innerText(),
+    process.platform === 'win32' ? /Pick red or blue|may be asking a question/ : /Pick red or blue/
+  )
   // Laid out like any card: End session… at its right edge (a global .waiting rule once
   // centered the content of waiting cards).
   const cardBox = await asking.boundingBox()
