@@ -637,6 +637,11 @@ try {
   const askingBadge = asking.locator('.card-top .badge')
   await asking.locator('.badge.attention', { hasText: 'needs you' }).waitFor({ timeout: 20000 })
   await asking.locator('.agent-waiting-reason', { hasText: 'Pick red or blue' }).waitFor()
+  // Laid out like any card: End session… at its right edge (a global .waiting rule once
+  // centered the content of waiting cards).
+  const cardBox = await asking.boundingBox()
+  const endBox = await asking.getByRole('button', { name: 'End session…' }).boundingBox()
+  assert.ok(cardBox.x + cardBox.width - (endBox.x + endBox.width) < 30, 'End session… at the right')
   await page.locator('.agents-waiting', { hasText: '1 agent is waiting for you' }).waitFor()
   await page.locator('#home-tab-agents .home-nav-badge.attention', { hasText: '1' }).waitFor()
   await shot('f07-agent-waiting')

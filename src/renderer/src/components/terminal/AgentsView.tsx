@@ -148,7 +148,8 @@ export function AgentsView({
             const needsYou = act?.state === 'waiting'
             const classes = ['card', 'agent-card']
             if (s.id === shown) classes.push('selected')
-            if (needsYou) classes.push('waiting')
+            // Not "waiting": a global .waiting rule (sign-in) would lay the card out as a row.
+            if (needsYou) classes.push('needs-you')
             return (
               <div key={s.id} className={classes.join(' ')} data-session={s.id}>
                 <div className="card-top">

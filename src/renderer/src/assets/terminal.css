@@ -209,7 +209,7 @@ body.terminal-resizing {
 .agent-card.selected {
   border-color: var(--accent);
 }
-.agent-card.waiting {
+.agent-card.needs-you {
   border-color: var(--warn-border);
   box-shadow: inset 3px 0 0 var(--warn);
 }
