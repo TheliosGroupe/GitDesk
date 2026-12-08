@@ -204,6 +204,27 @@ execFileSync('git', ['commit', '-qm', 'Agent: record the task'])
 console.log('fake agent done')
 `
 )
+// An agent that asks a question and waits: works 1.5 s, sends a terminal notification (OSC 9),
+// waits for an answer, works again, then waits silently.
+const askingAgent = join(work, 'asking-agent.js')
+writeFileSync(
+  askingAgent,
+  `const work = (ms) => new Promise((done) => {
+  const t = setInterval(() => process.stdout.write('.'), 100)
+  setTimeout(() => { clearInterval(t); done() }, ms)
+})
+const answer = () => new Promise((done) => process.stdin.once('data', done))
+;(async () => {
+  process.stdin.resume()
+  await work(1500)
+  process.stdout.write('\\x1b]9;Pick red or blue\\x07 red or blue? ')
+  await answer()
+  await work(1500)
+  process.stdout.write(' done. ')
+  await answer()
+})()
+`
+)
 
 writeFileSync(
   join(userData, 'gitdesk.json'),
@@ -594,6 +615,62 @@ try {
   assert.deepEqual(savedState().repos.sort(), [hosted, repo].sort())
   step(
     'agent session: the task arrives verbatim, its commit shows; End session asks again before losing work'
+  )
+
+  // An agent waiting for an answer: "needs you" on its card and on Home, seen from any tab.
+  await openSettings('Terminal & agents')
+  await modal().locator('#settings-agent-custom').fill(`node "${askingAgent}"`)
+  await modal().locator('#settings-agent-custom').press('Tab')
+  await modal().locator('.agent-found', { hasText: 'Found' }).first().waitFor()
+  // No desktop notification during the test (the window may be in the background).
+  await modal().getByLabel('Notify me when an agent is waiting for me').uncheck()
+  await until(() => savedState().settings.agentNotifications === false, 'notifications off')
+  await closeSettings()
+  await goHome('Agents')
+  await page.getByRole('button', { name: 'New agent session' }).first().click()
+  await modal().locator('#agent-repo').selectOption(repo)
+  await modal().locator('#agent-kind').selectOption('custom')
+  await modal().locator('#agent-task').fill('Ask before changing anything')
+  await modal().getByRole('button', { name: 'Start agent' }).click()
+  await modal().waitFor({ state: 'detached' })
+  const asking = page.locator('.agent-card', { hasText: 'Ask before changing anything' })
+  const askingBadge = asking.locator('.card-top .badge')
+  await asking.locator('.badge.attention', { hasText: 'needs you' }).waitFor({ timeout: 20000 })
+  await asking.locator('.agent-waiting-reason', { hasText: 'Pick red or blue' }).waitFor()
+  await page.locator('.agents-waiting', { hasText: '1 agent is waiting for you' }).waitFor()
+  await page.locator('#home-tab-agents .home-nav-badge.attention', { hasText: '1' }).waitFor()
+  await shot('f07-agent-waiting')
+  // From a repository tab, Home shows a dot and keeps its name.
+  await tab(/sample/).click()
+  const homeTab = page.getByRole('tab', { name: 'Home', exact: true })
+  await homeTab.locator('.tab-attention').waitFor()
+  assert.match(await homeTab.getAttribute('aria-description'), /an agent is waiting for you/)
+  await goHome('Agents')
+  // Answer: opens its terminal; the reply makes it work, then it waits again.
+  if (await page.locator('.agent-terminal').count())
+    await asking.getByRole('button', { name: 'Hide terminal' }).click()
+  await asking.getByRole('button', { name: 'Answer' }).click()
+  await page.locator('.agent-terminal .xterm').click()
+  await page.keyboard.type('blue')
+  await page.keyboard.press('Enter')
+  await until(async () => (await askingBadge.innerText()).trim() === 'working', 'working again')
+  await asking
+    .locator('.agent-waiting-reason', { hasText: 'may be asking a question' })
+    .waitFor({ timeout: 20000 })
+  assert.equal(await page.locator('.tab-home .tab-attention').count(), 1)
+  await asking.getByRole('button', { name: 'End session…' }).click()
+  await modal()
+    .getByLabel(/Remove the worktree folder/)
+    .check()
+  await modal()
+    .getByLabel(/Delete the branch/)
+    .check()
+  await modal().getByRole('button', { name: 'End session' }).click()
+  await asking.waitFor({ state: 'detached' })
+  await page.locator('.tab-home .tab-attention').waitFor({ state: 'detached' })
+  assert.equal(git('worktree', 'list').split('\n').length, 1)
+  step(
+    'a waiting agent: "needs you" on its card and Home (which keeps its name), Answer, working, waiting again'
   )
 
   // --- AI (fake OpenAI-compatible server) ----------------------------------------------------

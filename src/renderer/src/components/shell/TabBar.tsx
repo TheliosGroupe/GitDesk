@@ -56,6 +56,9 @@ interface Drag {
 
 export function TabBar(props: Props): React.JSX.Element {
   const { tabs, activeTab, worktreeParents, onSelect, onClose, onReorder } = props
+  const n = props.agentsWaiting
+  /** "2 agents are waiting for you", or null when none waits. */
+  const waiting = n > 0 ? `${n === 1 ? 'an agent is' : `${n} agents are`} waiting for you` : null
   const scroller = useRef<HTMLDivElement>(null)
   const press = useRef<Press | null>(null)
   const suppressClick = useRef(false)
@@ -259,19 +262,15 @@ export function TabBar(props: Props): React.JSX.Element {
         <button
           role="tab"
           aria-selected={activeTab === null}
+          // The tab keeps its name ("Home"): waiting agents are a description.
+          aria-description={waiting ?? undefined}
           className={activeTab === null ? 'tab tab-home active' : 'tab tab-home'}
-          title={
-            props.agentsWaiting
-              ? `Home — ${props.agentsWaiting === 1 ? 'an agent is' : `${props.agentsWaiting} agents are`} waiting for you (${modKey}+1)`
-              : `Home (${modKey}+1)`
-          }
+          title={waiting ? `Home — ${waiting} (${modKey}+1)` : `Home (${modKey}+1)`}
           onClick={props.onHome}
         >
           <House size={15} />
           <span>Home</span>
-          {props.agentsWaiting > 0 && (
-            <span className="tab-attention" aria-label="Agents waiting" />
-          )}
+          {waiting && <span className="tab-attention" aria-hidden="true" />}
         </button>
         <div
           className="tabbar-tabs"
