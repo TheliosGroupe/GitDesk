@@ -111,6 +111,17 @@ export interface AgentSessionInfo extends AgentSession {
   lastCommit: string | null
 }
 
+/** What a running agent is doing, read from its terminal (see src/main/terminal/attention.ts). */
+export interface AgentActivity {
+  sessionId: string
+  /** working: it writes output; waiting: it went quiet or rang, so it likely needs the user. */
+  state: 'working' | 'waiting'
+  /** Unix milliseconds when this state began. */
+  since: number
+  /** Text of the notification the agent sent (e.g. "Claude needs your permission"), if any. */
+  message: string | null
+}
+
 export interface EndAgentSessionOptions {
   removeWorktree: boolean
   deleteBranch: boolean
@@ -183,6 +194,8 @@ export interface TerminalApi {
    * and nothing is changed.
    */
   endAgentSession(id: string, options: EndAgentSessionOptions): EndAgentSessionResult
+  /** Working / waiting state of every agent whose terminal runs. */
+  agentActivity(): AgentActivity[]
 }
 
 export const TERMINAL_METHODS = [
@@ -204,7 +217,8 @@ export const TERMINAL_METHODS = [
   'startAgentSession',
   'agentSessions',
   'resumeAgentSession',
-  'endAgentSession'
+  'endAgentSession',
+  'agentActivity'
 ] as const satisfies readonly (keyof TerminalApi)[]
 
 export interface TerminalEvents {
@@ -215,13 +229,19 @@ export interface TerminalEvents {
   'terminal:list': { cwd: string }
   /** Agent sessions were started, resumed, ended, or their terminal exited. */
   'agents:changed': null
+  /** An agent started or stopped working (the full list, as agentActivity returns it). */
+  'agents:activity': AgentActivity[]
+  /** A desktop notification of an agent was clicked: show that session. */
+  'agents:show': { sessionId: string }
 }
 
 export const TERMINAL_EVENTS = [
   'terminal:data',
   'terminal:exit',
   'terminal:list',
-  'agents:changed'
+  'agents:changed',
+  'agents:activity',
+  'agents:show'
 ] as const satisfies readonly (keyof TerminalEvents)[]
 
 // ---------------------------------------------------------------------------

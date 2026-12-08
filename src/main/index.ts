@@ -20,6 +20,7 @@ import {
 import { cleanupRebaseFiles } from './repo'
 import { accountFor, loadState } from './store'
 import { scheduleSync, syncAll } from './sync'
+import { watchAgentActivity } from './terminal/notify'
 import { initUpdater } from './updater'
 import { unwatchAll } from './watcher'
 
@@ -253,6 +254,8 @@ if (!app.requestSingleInstanceLock()) {
     serveRenderer()
     registerIpc()
     createWindow()
+    // Agents waiting for the user: notification, taskbar flash, dock badge.
+    watchAgentActivity()
 
     // Packaged builds look for a new GitHub release unless auto-update is turned off.
     initUpdater()

@@ -564,6 +564,19 @@ textarea.input {
   background: var(--bg);
   color: var(--text-2);
 }
+.home-nav-badge.attention,
+.home-nav-item.active .home-nav-badge.attention {
+  background: var(--warn);
+  color: #1b1300;
+  font-weight: 600;
+}
+/* An agent waits for the user: a dot on the Home tab, seen from any repository tab. */
+.tab-attention {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
 .home-nav-toggle {
   color: var(--muted);
 }

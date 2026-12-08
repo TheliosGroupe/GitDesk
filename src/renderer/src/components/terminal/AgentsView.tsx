@@ -1,30 +1,44 @@
 // "Agents" home tab: coding-agent sessions, each in its own worktree and terminal.
 
-import { Bot, ExternalLink, Plus, RotateCw, SquareTerminal, X } from 'lucide-react'
+import { BellRing, Bot, ExternalLink, Plus, RotateCw, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { AGENT_LABELS, type AgentSessionInfo } from '../../../../shared/features/terminal'
+import {
+  AGENT_LABELS,
+  type AgentActivity,
+  type AgentSessionInfo
+} from '../../../../shared/features/terminal'
 import type { AppState } from '../../../../shared/types'
 import { errorMessage, relativeTime, repoName } from '../../lib/format'
 import { Modal } from '../ui'
 import { useToasts } from '../ui-context'
 import { StartAgentDialog } from './StartAgentDialog'
+import { useAgentActivity, waitingCount } from './useAgentActivity'
 import { samePath } from './util'
 import { XtermView } from './XtermView'
 import '../../assets/terminal.css'
 
-function status(s: AgentSessionInfo): { label: string; tone: string } {
+function status(
+  s: AgentSessionInfo,
+  activity: AgentActivity | undefined
+): { label: string; tone: string } {
   if (!s.worktreeExists) return { label: 'worktree missing', tone: 'bad' }
-  if (s.running) return { label: 'running', tone: 'ok' }
+  if (s.running && activity?.state === 'waiting') return { label: 'needs you', tone: 'attention' }
+  if (s.running) return { label: 'working', tone: 'ok' }
   if (s.terminalId) return { label: 'exited', tone: 'muted' }
   return { label: 'stopped', tone: 'muted' }
 }
 
 export function AgentsView({
   state,
+  focusSession,
+  onFocused,
   onOpenRepo,
   onStateChange
 }: {
   state: AppState
+  /** Session to show the terminal of (a clicked notification), once. */
+  focusSession: string | null
+  onFocused(): void
   onOpenRepo(path: string): void
   onStateChange(state: AppState): void
 }): React.JSX.Element {
@@ -33,6 +47,22 @@ export function AgentsView({
   const [starting, setStarting] = useState(false)
   const [shown, setShown] = useState<string | null>(null)
   const [ending, setEnding] = useState<AgentSessionInfo | null>(null)
+  const activity = useAgentActivity()
+  const waiting = waitingCount(activity)
+
+  // A clicked notification shows that session's terminal (state adjusted while rendering).
+  const [focused, setFocused] = useState<string | null>(null)
+  if (focusSession !== focused) {
+    setFocused(focusSession)
+    if (focusSession) setShown(focusSession)
+  }
+  useEffect(() => {
+    if (!focusSession) return
+    onFocused()
+    document
+      .querySelector(`[data-session="${CSS.escape(focusSession)}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [focusSession, onFocused])
 
   const refresh = useCallback(() => {
     window.api.agentSessions().then(setSessions, (e) => toasts.error(errorMessage(e)))
@@ -92,6 +122,12 @@ export function AgentsView({
           Give a task to a coding agent (Claude Code, Codex, Gemini CLI…). Each session works on its
           own branch in its own worktree, so several agents and you can work at the same time.
         </p>
+        {waiting > 0 && (
+          <div className="agents-waiting" role="status">
+            <BellRing size={14} />
+            {waiting === 1 ? '1 agent is waiting for you' : `${waiting} agents are waiting for you`}
+          </div>
+        )}
 
         {sessions && sessions.length === 0 && (
           <div className="dash-empty">
@@ -107,18 +143,29 @@ export function AgentsView({
 
         <div className="cards">
           {sessions?.map((s) => {
-            const st = status(s)
+            const act = s.running ? activity.get(s.id) : undefined
+            const st = status(s, act)
+            const needsYou = act?.state === 'waiting'
+            const classes = ['card', 'agent-card']
+            if (s.id === shown) classes.push('selected')
+            if (needsYou) classes.push('waiting')
             return (
-              <div
-                key={s.id}
-                className={s.id === shown ? 'card agent-card selected' : 'card agent-card'}
-                data-session={s.id}
-              >
+              <div key={s.id} className={classes.join(' ')} data-session={s.id}>
                 <div className="card-top">
                   <span className="agent-name">
                     <Bot size={15} /> {AGENT_LABELS[s.agent]}
                   </span>
-                  <span className={`badge ${st.tone}`}>{st.label}</span>
+                  <span
+                    className={`badge ${st.tone}`}
+                    title={
+                      act
+                        ? `${act.state === 'waiting' ? 'Waiting' : 'Working'} since ${new Date(act.since).toLocaleTimeString()}`
+                        : undefined
+                    }
+                  >
+                    {needsYou && <BellRing size={11} />}
+                    {st.label}
+                  </span>
                 </div>
                 <div className="agent-task" title={s.task}>
                   {s.task}
@@ -148,6 +195,13 @@ export function AgentsView({
                     {relativeTime(s.createdAt)}
                   </span>
                 </div>
+                {needsYou && act && (
+                  <div className="agent-waiting-reason">
+                    {act.message ??
+                      'It stopped and may be asking a question or waiting for a new task.'}{' '}
+                    <span className="muted">({relativeTime(Math.floor(act.since / 1000))})</span>
+                  </div>
+                )}
                 {s.lastCommit && <div className="agent-last">Last commit: {s.lastCommit}</div>}
                 <div className="agent-actions">
                   <button
@@ -160,10 +214,11 @@ export function AgentsView({
                   </button>
                   {s.terminalId && (
                     <button
-                      className="btn small"
+                      className={needsYou && shown !== s.id ? 'btn small primary' : 'btn small'}
                       onClick={() => setShown(shown === s.id ? null : s.id)}
                     >
-                      <SquareTerminal size={13} /> {shown === s.id ? 'Hide terminal' : 'Terminal'}
+                      <SquareTerminal size={13} />{' '}
+                      {shown === s.id ? 'Hide terminal' : needsYou ? 'Answer' : 'Terminal'}
                     </button>
                   )}
                   {!s.running && (

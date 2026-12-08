@@ -155,7 +155,7 @@ Each repository opens in its own tab. **Home**, pinned at the left of the tab ba
 
 ### Coding agents
 
-The **Agents** page of Home gives a task to a coding agent — Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode or your own command — that works in its own worktree and branch, in a terminal you can watch. Open its worktree to review the commits, merge them by dragging the branch, then end the session to remove the worktree. The agent CLIs are not included: install the ones you use. Commands can be changed in Settings → Terminal & agents.
+The **Agents** page of Home gives a task to a coding agent — Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode or your own command — that works in its own worktree and branch, in a terminal you can watch. Open its worktree to review the commits, merge them by dragging the branch, then end the session to remove the worktree. When an agent stops to ask a question, wait for a permission or a new task, its card says **needs you**, and the Home tab and the Agents page show how many are waiting; while GitDesk is in the background, a desktop notification tells you too (click it to answer). The agent CLIs are not included: install the ones you use. Commands can be changed in Settings → Terminal & agents.
 
 ### AI (bring your own key)
 
@@ -190,7 +190,7 @@ Commits come from your local clones (all branches, remote ones included). Pushes
 
 ### Settings
 
-Dark, light or system theme · branch colors · editor used by "Open in editor" (VS Code, Cursor or the system default app) · accounts and issue trackers · AI provider · terminal shell, worktree folder and agent commands · background fetch interval · author pictures (GitHub, Gravatar) · clone folder · automatic updates, the version you run, **Copy diagnostics** and **Third-party licenses**.
+Dark, light or system theme · branch colors · editor used by "Open in editor" (VS Code, Cursor or the system default app) · accounts and issue trackers · AI provider · terminal shell, worktree folder, agent commands and notifications · background fetch interval · author pictures (GitHub, Gravatar) · clone folder · automatic updates, the version you run, **Copy diagnostics** and **Third-party licenses**.
 
 ### Keyboard shortcuts
 

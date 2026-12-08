@@ -138,6 +138,12 @@ body.terminal-resizing {
   background: var(--info-bg);
   color: var(--accent);
 }
+.badge.attention {
+  gap: 4px;
+  background: var(--warn);
+  color: #1b1300;
+  font-weight: 600;
+}
 .wt-actions {
   display: flex;
   gap: 4px;
@@ -202,6 +208,29 @@ body.terminal-resizing {
 }
 .agent-card.selected {
   border-color: var(--accent);
+}
+.agent-card.waiting {
+  border-color: var(--warn-border);
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.agents-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 16px;
+  padding: 4px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
+.agent-waiting-reason {
+  color: var(--warn);
+  font-size: 12px;
+}
+.agent-waiting-reason .muted {
+  color: var(--muted);
 }
 .agent-card .card-top {
   justify-content: space-between;

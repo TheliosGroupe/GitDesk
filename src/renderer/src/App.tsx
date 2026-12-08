@@ -8,6 +8,7 @@ import { CrashNotice, ErrorBoundary } from './components/shell/ErrorBoundary'
 import { Home } from './components/shell/Home'
 import { HOME_PAGES, readHomePage, saveHomePage, type HomePage } from './components/shell/HomePages'
 import { TabBar } from './components/shell/TabBar'
+import { useAgentActivity, waitingCount } from './components/terminal/useAgentActivity'
 import { DialogProvider, ToastProvider } from './components/ui'
 import { useToasts } from './components/ui-context'
 import { errorMessage, repoName } from './lib/format'
@@ -35,6 +36,10 @@ function App(): React.JSX.Element {
   const [home, setHome] = useState<HomePage>(readHomePage)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
+  const agentsWaiting = waitingCount(useAgentActivity())
+  /** Agent session to show (its desktop notification was clicked). */
+  const [focusSession, setFocusSession] = useState<string | null>(null)
+  const clearFocusSession = useCallback(() => setFocusSession(null), [])
 
   useTheme(state?.settings.theme)
   useLanePalette(state?.settings.branchColors)
@@ -133,6 +138,15 @@ function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [state, dialog, showHome, updateTabs, close])
 
+  // A clicked agent notification: Home › Agents, with that session's terminal.
+  useEffect(() => {
+    if (!state) return
+    return window.api.on('agents:show', ({ sessionId }) => {
+      setFocusSession(sessionId)
+      showHome('agents', state.openTabs)
+    })
+  }, [state, showHome])
+
   // Stable identities for the memoized repository views: each call sees the latest state.
   const getState = useEvent((): AppState | null => state)
   const open = useEvent((path: string): void => {
@@ -172,6 +186,7 @@ function App(): React.JSX.Element {
         tabs={state.openTabs}
         activeTab={state.activeTab}
         worktreeParents={state.worktreeParents}
+        agentsWaiting={agentsWaiting}
         onHome={() => showHome(null, state.openTabs)}
         onSelect={(path) => updateTabs(state.openTabs, path)}
         onClose={close}
@@ -199,6 +214,9 @@ function App(): React.JSX.Element {
               page={home}
               onPage={(page) => showHome(page, state.openTabs)}
               state={state}
+              agentsWaiting={agentsWaiting}
+              focusSession={focusSession}
+              onFocused={clearFocusSession}
               accounts={accounts}
               onOpenRepo={open}
               onStateChange={setState}

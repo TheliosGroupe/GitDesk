@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiModel: '',
   aiBaseUrl: '',
   agentCommands: {},
+  agentNotifications: true,
   worktreeRoot: '',
   terminalShell: '',
   branchColors: { dark: [], light: [], rules: [] }
@@ -185,6 +186,8 @@ function readSettings(raw: unknown): Settings {
     // value must not send the key elsewhere.
     aiBaseUrl: s.aiProvider === 'anthropic' ? '' : str(s.aiBaseUrl, d.aiBaseUrl),
     agentCommands: readAgentCommands(s.agentCommands),
+    agentNotifications:
+      typeof s.agentNotifications === 'boolean' ? s.agentNotifications : d.agentNotifications,
     worktreeRoot: str(s.worktreeRoot, d.worktreeRoot),
     terminalShell: str(s.terminalShell, d.terminalShell),
     branchColors: readBranchColors(s.branchColors)

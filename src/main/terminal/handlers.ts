@@ -14,6 +14,7 @@ import {
 } from './agents'
 import { tokenizeCommand } from './argv'
 import {
+  agentActivity,
   killTerminal,
   listTerminals,
   nextTitle,
@@ -146,5 +147,6 @@ export const terminalHandlers: HandlersOf<TerminalApi> = {
   startAgentSession: (options) => startAgentSession(options),
   agentSessions: () => agentSessions(),
   resumeAgentSession: (id) => resumeAgentSession(id),
-  endAgentSession: (id, options) => endAgentSession(id, options)
+  endAgentSession: (id, options) => endAgentSession(id, options),
+  agentActivity: () => agentActivity()
 }

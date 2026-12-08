@@ -17,6 +17,8 @@ interface Props {
   tabs: string[]
   activeTab: string | null
   worktreeParents: Record<string, string>
+  /** Agents waiting for the user: a dot on the Home tab. */
+  agentsWaiting: number
   onHome(): void
   onSelect(path: string): void
   onClose(path: string): void
@@ -258,11 +260,18 @@ export function TabBar(props: Props): React.JSX.Element {
           role="tab"
           aria-selected={activeTab === null}
           className={activeTab === null ? 'tab tab-home active' : 'tab tab-home'}
-          title={`Home (${modKey}+1)`}
+          title={
+            props.agentsWaiting
+              ? `Home — ${props.agentsWaiting === 1 ? 'an agent is' : `${props.agentsWaiting} agents are`} waiting for you (${modKey}+1)`
+              : `Home (${modKey}+1)`
+          }
           onClick={props.onHome}
         >
           <House size={15} />
           <span>Home</span>
+          {props.agentsWaiting > 0 && (
+            <span className="tab-attention" aria-label="Agents waiting" />
+          )}
         </button>
         <div
           className="tabbar-tabs"

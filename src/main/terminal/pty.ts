@@ -4,9 +4,10 @@ import { app } from 'electron'
 import { randomUUID } from 'crypto'
 import type { IPty } from 'node-pty'
 import { isAbsolute } from 'path'
-import type { TerminalInfo, TerminalSnapshot } from '../../shared/features/terminal'
+import type { AgentActivity, TerminalInfo, TerminalSnapshot } from '../../shared/features/terminal'
 import { emit } from '../events'
 import { pathKey } from '../paths'
+import { ActivityTracker } from './attention'
 
 /** Output kept per terminal so a re-mounted view can repaint (TerminalSnapshot). */
 const SCROLLBACK_CHARS = 200_000
@@ -27,10 +28,69 @@ interface Term {
   seq: number
   pending: string
   timer: NodeJS.Timeout | null
+  /** Working / waiting state, for agent terminals while they run. */
+  activity: ActivityTracker | null
 }
 
 const terms = new Map<string, Term>()
 let quitHooked = false
+
+/** How often agent terminals are checked for having gone quiet. */
+const TICK_MS = 1000
+let ticker: NodeJS.Timeout | null = null
+type ActivityListener = (changed: AgentActivity | null, all: AgentActivity[]) => void
+let activityListener: ActivityListener | null = null
+
+/**
+ * Called when an agent starts or stops working (`changed`), or its terminal ends (null);
+ * one listener: notify.ts.
+ */
+export function onAgentActivity(listener: ActivityListener): void {
+  activityListener = listener
+}
+
+function activityOf(t: Term): AgentActivity | null {
+  const a = t.activity
+  if (!a || !t.info.sessionId || !t.info.running) return null
+  return { sessionId: t.info.sessionId, state: a.state, since: a.since, message: a.message }
+}
+
+/** Activity of every running agent terminal (the latest one of each session). */
+export function agentActivity(): AgentActivity[] {
+  const bySession = new Map<string, AgentActivity>()
+  for (const t of terms.values()) {
+    const a = activityOf(t)
+    if (a) bySession.set(a.sessionId, a)
+  }
+  return [...bySession.values()]
+}
+
+function activityChanged(t: Term): void {
+  const a = activityOf(t)
+  const all = agentActivity()
+  emit('agents:activity', all)
+  activityListener?.(a, all)
+}
+
+function tick(): void {
+  const now = Date.now()
+  let any = false
+  for (const t of terms.values()) {
+    if (!t.activity || !t.info.running) continue
+    any = true
+    if (t.activity.tick(now)) activityChanged(t)
+  }
+  if (!any && ticker) {
+    clearInterval(ticker)
+    ticker = null
+  }
+}
+
+function startTicker(): void {
+  if (ticker) return
+  ticker = setInterval(tick, TICK_MS)
+  ticker.unref?.()
+}
 
 type PtyModule = typeof import('node-pty')
 let ptyModule: Promise<PtyModule> | null = null
@@ -57,6 +117,7 @@ function flush(t: Term): void {
 }
 
 function output(t: Term, data: string): void {
+  if (t.activity && t.info.running && t.activity.output(data, Date.now())) activityChanged(t)
   t.seq += data.length
   t.buffer += data
   if (t.buffer.length > SCROLLBACK_CHARS * 1.25) {
@@ -85,6 +146,7 @@ function exited(t: Term, exitCode: number): void {
   t.proc = null
   flush(t)
   emit('terminal:exit', { id: t.info.id, exitCode })
+  if (t.activity) activityChanged(t)
   if (t.info.sessionId) emit('agents:changed', null)
 }
 
@@ -140,9 +202,11 @@ export async function spawnTerminal(o: SpawnOptions): Promise<TerminalInfo> {
     buffer: '',
     seq: 0,
     pending: '',
-    timer: null
+    timer: null,
+    activity: o.kind === 'agent' && o.file ? new ActivityTracker(Date.now()) : null
   }
   terms.set(info.id, t)
+  if (t.activity) startTicker()
   for (const m of o.messages ?? []) notice(info.id, m)
 
   if (o.file) {
@@ -179,11 +243,13 @@ export function requireTerminal(id: unknown): Term {
 export function writeTerminal(id: string, data: string): void {
   const t = requireTerminal(id)
   if (typeof data !== 'string' || data.length > 1_000_000) throw new Error('Invalid input')
+  t.activity?.input(data, Date.now())
   t.proc?.write(data)
 }
 
 export function resizeTerminal(id: string, cols: number, rows: number): void {
   const t = requireTerminal(id)
+  t.activity?.resize(Date.now())
   try {
     t.proc?.resize(cols, rows)
   } catch {
@@ -207,6 +273,7 @@ export function killTerminal(id: string): void {
   stop(t)
   terms.delete(id)
   emit('terminal:list', { cwd: t.info.cwd })
+  if (t.activity) activityChanged(t)
   if (t.info.sessionId) emit('agents:changed', null)
 }
 

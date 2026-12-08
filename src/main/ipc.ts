@@ -325,6 +325,7 @@ const coreHandlers: Handlers = {
       'aiModel',
       'aiBaseUrl',
       'agentCommands',
+      'agentNotifications',
       'worktreeRoot',
       'terminalShell',
       'branchColors'

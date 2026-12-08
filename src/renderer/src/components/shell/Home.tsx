@@ -23,6 +23,11 @@ interface Props {
   page: HomePage
   onPage(page: HomePage): void
   state: AppState
+  /** Agents waiting for the user (shown instead of the session count when there are any). */
+  agentsWaiting: number
+  /** Session whose terminal the Agents page shows next (a clicked notification). */
+  focusSession: string | null
+  onFocused(): void
   accounts: Account[]
   onOpenRepo(path: string): void
   onStateChange(state: AppState): void
@@ -34,6 +39,9 @@ export function Home({
   page,
   onPage,
   state,
+  agentsWaiting,
+  focusSession,
+  onFocused,
   accounts,
   onOpenRepo,
   onStateChange,
@@ -53,8 +61,11 @@ export function Home({
   /** Small counts next to the pages, from what is already loaded (nothing fetched for them). */
   const badges: Partial<Record<HomePage, number>> = {
     projects: state.repos.length,
-    agents: state.agentSessions.length
+    agents: agentsWaiting || state.agentSessions.length
   }
+  const attention: Partial<Record<HomePage, string>> = agentsWaiting
+    ? { agents: `${agentsWaiting} waiting for you` }
+    : {}
 
   // Arrow keys move between the pages, like any vertical tab list.
   const onNavKey = (e: React.KeyboardEvent): void => {
@@ -92,12 +103,16 @@ export function Home({
                 aria-label={label}
                 tabIndex={selected ? 0 : -1}
                 className={selected ? 'home-nav-item active' : 'home-nav-item'}
-                title={`${label}${badge ? ` (${badge})` : ''} — ${modKey}+Shift+${i + 1}`}
+                title={`${label}${attention[p] ? ` (${attention[p]})` : badge ? ` (${badge})` : ''} — ${modKey}+Shift+${i + 1}`}
                 onClick={() => onPage(p)}
               >
                 {icon}
                 <span className="home-nav-label">{label}</span>
-                {!!badge && <span className="home-nav-badge">{badge}</span>}
+                {!!badge && (
+                  <span className={attention[p] ? 'home-nav-badge attention' : 'home-nav-badge'}>
+                    {badge}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -139,7 +154,13 @@ export function Home({
             />
           )}
           {page === 'agents' && (
-            <AgentsView state={state} onOpenRepo={onOpenRepo} onStateChange={onStateChange} />
+            <AgentsView
+              state={state}
+              focusSession={focusSession}
+              onFocused={onFocused}
+              onOpenRepo={onOpenRepo}
+              onStateChange={onStateChange}
+            />
           )}
           {page === 'activity' && (
             <ActivityView

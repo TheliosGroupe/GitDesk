@@ -149,6 +149,8 @@ export interface Settings {
   aiBaseUrl: string
   /** Command line used to launch each coding agent in a terminal; missing = built-in default. */
   agentCommands: Partial<Record<AgentKind, string>>
+  /** Desktop notification when an agent waits for the user while GitDesk is in the background. */
+  agentNotifications: boolean
   /** Folder for new worktrees; '' = next to the repository (<repo>.worktrees/<name>). */
   worktreeRoot: string
   /** Shell for the built-in terminal; '' = the system default (PowerShell, $SHELL…). */

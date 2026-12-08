@@ -146,6 +146,22 @@ export function AgentSettings({
           <span className="mono">resume --last</span> for Codex.
         </span>
       </div>
+
+      <div className="field">
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={settings.agentNotifications}
+            onChange={(e) => void save({ agentNotifications: e.target.checked })}
+          />
+          Notify me when an agent is waiting for me
+        </label>
+        <span className="help">
+          An agent that stops writing for a few seconds, rings the terminal bell or sends a terminal
+          notification is shown as “needs you” in Agents. While GitDesk is in the background, a
+          desktop notification says so too.
+        </span>
+      </div>
     </>
   )
 }
